@@ -1,80 +1,69 @@
 # Core Labs
 
-A chemistry and materials-engineering lab that runs offline on a phone.
+폰에서 인터넷 없이 돌아가는 화학·재료공학 실험실 앱입니다. 화면과 결과는 한국어입니다.
 
-Type an order in plain words and the app works it out: a 3D view on the left, a chart on the right, the equations line by line underneath, and a Markdown report you can save. You can also open an experiment and set the numbers yourself. Nothing is sent anywhere; there is no network permission in the Android build.
+채팅창에 평소 말로 주문하면 앱이 계산해서, 왼쪽에 3D 그림, 오른쪽에 그래프, 아래에 계산 과정과 저장할 수 있는 Markdown 보고서를 내놓습니다. 실험 화면에 직접 들어가 값을 넣어 돌릴 수도 있습니다. 아무것도 밖으로 보내지 않고, 안드로이드 빌드에는 인터넷 권한이 없습니다.
 
-## What is in it
+## 들어 있는 것
 
 | | |
 | --- | --- |
-| Experiments | 108 kinds, in 12 fields |
-| Worked examples | 10,355 sentences, every one of them runnable |
-| Substances | 74,951 |
-| Crystal structures | 414 |
-| Binary phase diagrams | 92 |
-| Ternary isothermal sections | 18 |
-| Molecules solved ahead of time | ~53,000 with GFN2-xTB, 416 with DFT (B3LYP/def2-SVP) |
-| Checks against known values | 306, all passing |
+| 실험 | 12개 분야, 108가지 |
+| 예시 | 문장 10,355개, 모두 실제로 돌아감 |
+| 물질 | 74,951가지 |
+| 결정 구조 | 414가지 |
+| 2성분 상태도 | 92개 |
+| 3성분 등온 단면 | 18개 |
+| 미리 풀어 둔 분자 | GFN2-xTB로 약 53,000가지, DFT(B3LYP/def2-SVP)로 416가지 |
+| 알려진 값과 맞춰 본 확인 | 306개, 모두 통과 |
 
-Main features
+주요 기능
 
-- Instrument analysis: SEM, TEM, AFM, FTIR, Raman, XRD, XPS, EDS — pick a substance and put it in the instrument.
-- Molecules: Hartree-Fock on the phone (STO-3G, 3-21G) with molecular orbitals, electron density and electrostatic maps, beside GFN2-xTB and DFT values solved ahead of time.
-- Reactions: products, reaction energy, and the atoms moving along the path.
-- Phase diagrams: phase fractions, intermetallics, Scheil solidification, glass-forming ranges, ternary isothermal sections.
-- Materials: Ashby selection with three axes.
-- Synthesis routes (retrosynthesis) with 17 disconnection rules. Explosives, nerve agents and controlled drugs are refused.
-- Sweeping conditions to find the best one, identifying your own FTIR/XRD data, export to CSV, PNG, CIF, XYZ and Markdown, safety warnings, green-chemistry metrics, Hansen solubility, Pourbaix diagrams, band structure and DOS.
+- 기기분석: SEM, TEM, AFM, FTIR, Raman, XRD, XPS, EDS. 물질을 골라 기계에 넣는 방식입니다.
+- 분자: 폰에서 하트리-폭(STO-3G, 3-21G)을 풀어 분자 궤도, 전자 밀도, 정전기 지도를 그리고, 미리 풀어 둔 GFN2-xTB와 DFT 값도 함께 보여 줍니다.
+- 반응: 생성물, 반응 에너지, 경로를 따라 움직이는 원자.
+- 상태도: 상 분율, 금속간화합물, 샤일 응고, 유리 생성 범위, 3성분 등온 단면.
+- 재료: 3축 애쉬비 재료 선택.
+- 합성 경로(역합성) 되짚기 규칙 17가지. 폭발물, 신경작용제, 규제 약물은 거절합니다.
+- 조건 훑기, 내 FTIR·XRD 자료로 물질 찾기, CSV·PNG·CIF·XYZ·Markdown 내보내기, 안전 경고, 그린 화학 지표, 한센 용해도, 푸르베 다이어그램, 띠 구조와 상태 밀도.
 
-## Layout
+## 폴더
 
 ```
-app/        the web app: plain static files, no build step
+app/        웹 앱: 빌드 단계 없는 정적 파일
   index.html
-  js/       screens and calculations (ES modules)
-  data/     substances, phase diagrams, thermodynamics, precomputed molecule values
+  js/       화면과 계산 (ES 모듈)
+  data/     물질, 상태도, 열역학, 미리 계산해 둔 분자 값
   vendor/   three.js, OpenChemLib
-android/    a single WebView wrapper
-mcp/        an MCP server, so Claude on a computer can use the same calculations
+android/    WebView 하나로 감싼 앱
+mcp/        MCP 서버. 컴퓨터의 Claude가 같은 계산을 쓸 수 있습니다
 ```
 
-## Running it
+## 돌려 보기
 
 ```
-cd app && python3 -m http.server 8080    # then open http://localhost:8080
+cd app && python3 -m http.server 8080    # 그다음 http://localhost:8080
 ```
 
-## Building the Android APK
+## 안드로이드 APK 만들기
 
-On Ubuntu you need `aapt`, `apksigner`, `zipalign`, `dalvik-exchange`, `libandroid-23-java` and `android-framework-res`.
+우분투에서 `aapt`, `apksigner`, `zipalign`, `dalvik-exchange`, `libandroid-23-java`, `android-framework-res`가 필요합니다.
 
 ```
-android/src-app/build.sh <app folder> <versionCode> <versionName> <keystore> <password file> <out.apk>
+android/build.sh <앱 폴더> <버전 코드> <버전 이름> <키스토어> <비밀번호 파일> <out.apk>
+android/build_unsigned.sh <앱 폴더> <버전 코드> <버전 이름> x x <out.apk>   # 서명 없이
 ```
 
-No signing key or password file is in this repository. Sign with your own key.
+서명 키와 비밀번호 파일은 이 저장소에 없습니다. 자기 키로 서명하세요.
 
-## Data and licences
+## 검사
 
-See [NOTICE.md](NOTICE.md).
+```
+checks/apkmatch.sh <apk> app       # APK 속 앱이 이 폴더와 같은지 (unzip과 python3만 있으면 됩니다)
+```
 
-## Language
+알려진 값 306개, 화면이 모두 열리는지, 왼쪽 메뉴가 모든 화면과 폭에서 열리는지는 브라우저를 띄워서 보는 검사라 개발 쪽에서 돌립니다.
 
-The app opens in English. Korean is in Settings > Language, and orders can be typed in either language.
+## 자료와 라이선스
 
----
-
-# Core Labs (한국어)
-
-화학과 재료공학을 한 곳에서 다루는 실험실 앱입니다. 인터넷 없이 폰에서 돌아갑니다.
-
-채팅창에 평소 말로 주문하면 앱이 계산해서, 왼쪽에 3D 그림, 오른쪽에 그래프, 아래에 계산 과정과 보고서를 내놓습니다. 실험 화면에 직접 들어가 값을 넣어 돌릴 수도 있습니다.
-
-실험 108가지, 예시 10,355개, 물질 74,951가지, 결정 414가지, 2성분 상태도 92개, 3성분 등온 단면 18개가 들어 있고, 알려진 값 306개와 맞습니다. 분자는 GFN2-xTB로 5만여 가지, DFT(B3LYP/def2-SVP)로 416가지를 미리 풀어 두었습니다.
-
-앱은 영어로 열립니다. 설정 > Language에서 한국어를 고를 수 있고, 주문은 두 언어 다 알아듣습니다.
-
-돌려 보기: `cd app && python3 -m http.server 8080`
-
-자료 출처와 라이선스는 [NOTICE.md](NOTICE.md)를 보세요. 서명 키는 저장소에 들어 있지 않습니다.
+[NOTICE.md](NOTICE.md)를 보세요.
