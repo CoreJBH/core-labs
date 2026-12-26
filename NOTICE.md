@@ -28,7 +28,8 @@ Programs used for the computation: tblite (LGPL), PySCF (Apache 2.0), RDKit (BSD
 
 ## Attribution the data asks for
 
-- Three steel systems (Fe-Cr, Fe-Mn, Fe-Mo) are computed from the MatCalc open steel database, which is published under the Open Database Licence. ODbL asks that a produced work name the database and its licence, which this file does.
+- Three steel systems (Fe-Cr, Fe-Mn, Fe-Mo) are computed from the MatCalc open steel database, which is published under the Open Database Licence. ODbL asks that a produced work name the database and its licence, which this file and the project page both do.
+- Still to decide: the phase boundaries computed from that database and shipped in `app/data/phase.json` may count as a derivative database rather than a produced work. If they do, ODbL's share-alike term asks that those three systems be offered under ODbL once the repository is public. The owner can either say so in this file or take the three systems out; nothing is published while the repository is private.
 - COST 507 is the frozen Round II database of the EU COST 507 project, distributed publicly through opencalphad.com.
 
 ## Worth a decision before the repository is public
@@ -44,6 +45,6 @@ Programs used for the computation: tblite (LGPL), PySCF (Apache 2.0), RDKit (BSD
 
 일부러 쓰지 않은 것: 표 자체에 저작권이 있는 CRC Handbook·Yaws·NIST 표, 저작권 표기가 붙은 NIMS 데이터베이스 파일, GPL 꾸러미(crystals). 검증에 쓴 쌍극자 실험값도 넣지 않았습니다.
 
-산화물 상태도 5개는 라이선스 표기가 없는 파일로 계산한 것이라 저장소를 만들기 전에 뺐습니다. 강재 3개(Fe-Cr, Fe-Mn, Fe-Mo)는 MatCalc 공개 데이터베이스(ODbL)로 계산했고, 위에 출처를 적어 두었습니다.
+산화물 상태도 5개는 라이선스 표기가 없는 파일로 계산한 것이라 저장소를 만들기 전에 뺐습니다. 강재 3개(Fe-Cr, Fe-Mn, Fe-Mo)는 MatCalc 공개 데이터베이스(ODbL)로 계산했고, 위와 홈페이지에 출처를 적어 두었습니다. 다만 그렇게 계산해 넣은 상 경계값(app/data/phase.json)이 '파생 데이터베이스'로 볼 여지가 있어, 저장소를 공개하면 그 3개를 ODbL로 함께 내놓아야 할 수 있습니다. 이 파일에 그렇게 적든지, 3개를 빼든지는 정하셔야 합니다.
 
 코드 라이선스는 아직 정하지 않았습니다.
