@@ -29,6 +29,22 @@ const fill = (t, a) => { let i = 0; return t.replace(/[\u0001\u0002]/g, () => a[
 const fill2 = (t, a) => t.replace(/\u0001(.)/g, (_, c) => a[c.charCodeAt(0) - 48] ?? '');
 
 /* one string, Korean in, English out when the dictionary knows it */
+function tr0(t, dep) {
+  const hit = D.x[t];
+  if (hit !== undefined) return hit;
+  const [kn, an] = keyN(t);
+  const tn = D.t[kn];
+  if (tn) return fill(tn, an);
+  const [k, a] = key(t);
+  const tp = D.t2[k];
+  if (tp) return fill2(tp, a);
+  const t3 = nameTry(t);
+  if (t3 !== null) return t3;
+  const sf = sfxTry(t);
+  if (sf !== null) return sf;
+  return ruleTry(t, dep);
+}
+
 export function tr(s) {
   if (L !== 'en' || !s) return s;
   s = String(s);
@@ -36,19 +52,8 @@ export function tr(s) {
   const hit = D.x[s];
   if (hit !== undefined) return hit;
   const t = s.trim();
-  if (t !== s && D.x[t] !== undefined) return s.replace(t, D.x[t]);
-  const [kn, an] = keyN(t);
-  const tn = D.t[kn];
-  if (tn) return s.replace(t, fill(tn, an));
-  const [k, a] = key(t);
-  const tp = D.t2[k];
-  if (tp) return s.replace(t, fill2(tp, a));
-  const t3 = nameTry(t);
-  if (t3 !== null) return s.replace(t, t3);
-  const sf = sfxTry(t);
-  if (sf !== null) return s.replace(t, sf);
-  const rr = ruleTry(t);
-  if (rr !== null) return s.replace(t, rr);
+  const r = tr0(t, 0);
+  if (r !== null) return s.replace(t, r);
   if (!miss.has(t)) miss.set(t, 0);
   miss.set(t, miss.get(t) + 1);
   return s;
@@ -65,14 +70,19 @@ function sfxTry(t) {
 }
 let WRE = null, WRE1 = null;
 const HAN = /[\uac00-\ud7a3]/;
-function ruleTry(t) {
+function ruleTry(t, dep = 0) {
   if (!WRE) return null;
   const grp = x => {
     const e = D.nm[x];
     if (e !== undefined) return e;
     let w = x.replace(WRE, m => D.nm[m] ?? m);
     if (HAN.test(w) && WRE1) w = x.replace(WRE1, m => D.nm[m] ?? m);
-    return HAN.test(w) ? null : w;
+    if (!HAN.test(w)) return w;
+    if (dep < 4) {
+      const inner = tr0(x, dep + 1);
+      if (inner !== null && !HAN.test(inner)) return inner;
+    }
+    return null;
   };
   for (const [p, r] of D.rx || []) {
     const m = t.match(new RegExp(p));
