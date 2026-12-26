@@ -11,6 +11,7 @@ export async function go(hash) { const [id0, ...rest] = decodeURIComponent(hash)
   try { stage ||= await import('./stage.js'); const L = cache[mod] ||= { ...(await import(`./${mod}.js`)) }; if (my !== seq) return; if (page && page !== L) page.close?.(); page = L; if (id === 'chat') chat = L; if (id !== 'chat' || arg || !stage.el.isConnected) home.append(stage.el); $('#hud').replaceChildren(); $('#ash')?.remove(); if (dock) { home.append(stage.el); D.dataset.dock = dock > 1 ? 'tall' : '1'; } else { if (id !== 'chat') home.append(stage.el); delete D.dataset.dock; } const el = L.box ||= h('div', { className: 'pane' }); panel.replaceChildren(el); panel.scrollTop = 0; await L.open(el, stage, arg); }
   catch (e) { console.error(e); panel.replaceChildren(h('p', { className: 'w' }, '이 화면을 열지 못했어요: ' + e.message), btn('다시 열기', () => go(hash))); } }
 $('#menu').addEventListener('click', () => import('./drawer.js').then(m => m.show()));
+import('./drawer.js').catch(console.error);
 $('#bk').innerHTML = svg('M15 5l-7 7 7 7'); $('#bk').addEventListener('click', () => { if (history.length > 1) history.back(); else location.hash = 'chat'; });
 addEventListener('hashchange', () => go(location.hash.slice(1)));
 const wait = new Promise(r => setTimeout(r, 1100));
