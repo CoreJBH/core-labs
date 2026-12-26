@@ -54,6 +54,10 @@ export function tr(s) {
   const t = s.trim();
   const r = tr0(t, 0);
   if (r !== null) return s.replace(t, r);
+  if (t.includes('\n')) {
+    const parts = t.split('\n'), done = parts.map(p => (p.trim() && /[\uac00-\ud7a3]/.test(p)) ? tr0(p.trim(), 0) : p);
+    if (done.every(x => x !== null)) return s.replace(t, done.map((x, i) => parts[i].replace(parts[i].trim(), x)).join('\n'));
+  }
   if (!miss.has(t)) miss.set(t, 0);
   miss.set(t, miss.get(t) + 1);
   return s;
@@ -70,6 +74,9 @@ function sfxTry(t) {
 }
 let WRE = null, WRE1 = null;
 const HAN = /[\uac00-\ud7a3]/;
+/* a name is lowered mid-sentence only when its first word is an ordinary word, so Laves C14, T (τ, …) and Al₁₃Fe₄ keep their capitals */
+const lcFirst = v => /^[A-Z][a-z]{2,}(?:-[a-z]+)*(?:\s|$)/.test(v) && !/[0-9₀-₉]/.test(v) ? v.charAt(0).toLowerCase() + v.slice(1) : v;
+
 function ruleTry(t, dep = 0) {
   if (!WRE) return null;
   const grp = x => {
@@ -91,7 +98,7 @@ function ruleTry(t, dep = 0) {
     const out = r.replace(/\$(l?)(\d)/g, (_, lo, i) => {
       const v = grp(m[+i] ?? '');
       if (v === null) { ok = false; return ''; }
-      return lo ? v.charAt(0).toLowerCase() + v.slice(1) : v;
+      return lo ? lcFirst(v) : v;
     });
     if (ok && !HAN.test(out)) return out;
   }
