@@ -1,0 +1,17 @@
+// The side menu: the button opens it, and so does a swipe to the right anywhere but on a 3D view, a chart, a slider or a sideways list.
+import { h, $ } from './ui.js';
+const IC = d => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = `<path d="${d}"/>`; return s; };
+const ITEMS = [['chat', '실험', 'M4 5h16v11H10l-4 4v-4H4z'], ['mats', '물질', 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3M7.5 15h9'], ['tools', '도구', 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4M4 12h16'], ['log', '기록', 'M7 3h7l4 4v14H7zM10 12h5M10 16h5'], ['chat/list', '지난 채팅', 'M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 4v4.5h4.5M12 8v4.5l3 1.8'], ['help', '주문하는 법', 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM9.8 9.8a2.3 2.3 0 1 1 3.2 2.1c-.7.3-1 .8-1 1.5M12 16.2v.1']];
+let veil = null, pan = null, W = 300, open = false, drag = null;
+const build = () => { if (pan) return; pan = h('nav', { className: 'drw', ariaLabel: '메뉴' }, h('b', {}, 'Core Labs'), ...ITEMS.map(([a, t, d]) => h('button', { type: 'button', className: 'dr', on: { click: () => { close(); location.hash = a; } } }, IC(d), h('span', {}, t)))); veil = h('div', { className: 'drwv' }, pan); veil.addEventListener('click', e => { if (e.target === veil) close(); }); document.body.append(veil); W = pan.offsetWidth || 300; };
+const put = (x, anim) => { veil.style.transition = pan.style.transition = anim ? 'transform .18s ease-out,opacity .18s ease-out' : 'none'; pan.style.transform = `translateX(${Math.min(0, x - W)}px)`; veil.style.opacity = Math.max(0, Math.min(1, x / W)); veil.style.pointerEvents = x > 4 ? 'auto' : 'none'; };
+export const show = () => { build(); veil.hidden = false; requestAnimationFrame(() => put(W, true)); if (!open) { open = true; history.pushState({ drw: 1 }, ''); } pan.querySelector('button')?.focus({ preventScroll: true }); };
+export const close = (back = true) => { if (!pan) return; put(0, true); setTimeout(() => { if (!open) veil.hidden = true; }, 200); if (open) { open = false; if (back && history.state?.drw) history.back(); } };
+export const isOpen = () => open;
+addEventListener('popstate', () => { if (open) close(false); });
+/* a drag that starts on one of these is the page's own, not the menu's */
+const NODRAG = 'canvas,#stage,#dock,.chart,.ptb,.sub,.srch,input[type=range],.seg,textarea,select,[data-nodrag]';
+addEventListener('touchstart', e => { if (e.touches.length !== 1) return; const t = e.touches[0]; drag = { x: t.clientX, y: t.clientY, on: false, no: !open && !!e.target.closest?.(NODRAG) }; }, { passive: true });
+addEventListener('touchmove', e => { if (!drag || e.touches.length !== 1) return; const t = e.touches[0], dx = t.clientX - drag.x, dy = t.clientY - drag.y; if (!drag.on) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { drag = null; return; } if (Math.abs(dx) < 14 || Math.abs(dx) < Math.abs(dy) * 1.3) return; if (drag.no || (dx < 0 && !open)) { drag = null; return; } build(); veil.hidden = false; drag.on = true; drag.base = open ? W : 0; } e.preventDefault(); put(Math.max(0, Math.min(W, drag.base + dx)), false); }, { passive: false });
+const end = () => { if (drag?.on) { const x = (pan.style.transform.match(/-?[\d.]+/) || [0])[0] * 1 + W; (x > W * (open ? .72 : .38) ? show : close)(); } drag = null; };
+addEventListener('touchend', end); addEventListener('touchcancel', end);

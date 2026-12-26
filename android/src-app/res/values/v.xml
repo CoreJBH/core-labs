@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="bg">#000000</color><color name="icon">#020B0F</color>
+  <style name="App" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+    <item name="android:windowBackground">@color/bg</item><item name="android:statusBarColor">@color/bg</item><item name="android:navigationBarColor">@color/bg</item>
+    <item name="android:windowSplashScreenBackground">@color/bg</item><item name="android:windowSplashScreenAnimatedIcon">@drawable/none</item>
+    <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item><item name="android:forceDarkAllowed">false</item>
+  </style>
+</resources>
