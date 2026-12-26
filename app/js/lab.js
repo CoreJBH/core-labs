@@ -1,7 +1,7 @@
 // The experiment engine. Every kind of experiment is one record: what it asks for, how to read it from a sentence, how to work it out line by line, the examples it can run and the known values it is checked against.
 import { h, $, btn, seg, note, chart, select, store } from './ui.js';
 import { act, title } from './main.js'; import { lineDom, bigDom } from './nb.js';
-export const X = new Map(); const MODS = ['x_thermo', 'x_phase', 'x_sol', 'x_mech', 'x_solid', 'x_surf', 'x_poly', 'x_tern', 'x_synth'];
+export const X = new Map(); const MODS = ['x_thermo', 'x_phase', 'x_sol', 'x_mech', 'x_solid', 'x_surf', 'x_poly', 'x_tern', 'x_synth', 'x_prop'];
 export const FIELDS = ['평형과 반응', '반응 속도', '용액과 전기화학', '상태도', '열과 상변화', '기계적 성질', '확산과 열처리', '결정과 전자', '표면과 나노', '고분자와 유리', '합성 경로', '계산기와 안전'];
 export const C = ['#5cb3d6', '#e2875f', '#7fb069', '#d8b365', '#b58bd6', '#d67a9c', '#8f979d', '#4fb3a5'];
 let lp = null; export const ready = () => lp ||= Promise.all(MODS.map(m => import(`./${m}.js`).then(x => (x.default || []).forEach(e => X.set(e.id, e)), e => console.warn(m, e.message)))).then(() => X);
