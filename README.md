@@ -61,7 +61,7 @@ See [NOTICE.md](NOTICE.md).
 
 ## Language
 
-The interface is Korean at the moment. An English interface is being added; see RELEASE.md.
+The app opens in English. Korean is in Settings > Language, and orders can be typed in either language.
 
 ---
 
@@ -72,6 +72,8 @@ The interface is Korean at the moment. An English interface is being added; see 
 채팅창에 평소 말로 주문하면 앱이 계산해서, 왼쪽에 3D 그림, 오른쪽에 그래프, 아래에 계산 과정과 보고서를 내놓습니다. 실험 화면에 직접 들어가 값을 넣어 돌릴 수도 있습니다.
 
 실험 108가지, 예시 15,640개, 물질 74,951가지, 결정 414가지, 2성분 상태도 94개, 3성분 등온 단면 18개가 들어 있고, 알려진 값 299개와 맞습니다. 분자는 GFN2-xTB로 5만여 가지, DFT(B3LYP/def2-SVP)로 416가지를 미리 풀어 두었습니다.
+
+앱은 영어로 열립니다. 설정 > Language에서 한국어를 고를 수 있고, 주문은 두 언어 다 알아듣습니다.
 
 돌려 보기: `cd app && python3 -m http.server 8080`
 

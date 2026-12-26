@@ -1,5 +1,6 @@
 // Core Labs: splash, the four tabs, and the pages that open from them.
 import { $, h, btn, store } from './ui.js';
+import * as I18N from './i18n.js';
 const D = document.body, svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`, panel = $('#panel');
 export const ICON = { chat: 'M4 5h16v11H10l-4 4v-4H4z', mats: 'M9 3h6M10 3v6L4.5 19a1.500 1.500 0 0 0 1.400 2h12.200a1.500 1.500 0 0 0 1.400-2L14 9V3M7.500 15h9', tools: 'M4 6h16M4 12h16M4 18h16M8 4v4M16 10v4M11 16v4', log: 'M6 3h9l4 4v14H6zM9 11h7M9 15h7' };
 /* id: [title, module, tab it belongs to, dock the 3D view above] */
@@ -14,6 +15,6 @@ $('#menu').addEventListener('click', () => import('./drawer.js').then(m => m.sho
 $('#bk').innerHTML = svg('M15 5l-7 7 7 7'); $('#bk').addEventListener('click', () => { if (history.length > 1) history.back(); else location.hash = 'chat'; });
 addEventListener('hashchange', () => go(location.hash.slice(1)));
 const wait = new Promise(r => setTimeout(r, 1100));
-(async () => { await go(location.hash.slice(1) || 'chat'); await wait; $('#splash')?.classList.add('off'); setTimeout(() => $('#splash')?.remove(), 500); setTimeout(() => import('./chemdb.js').then(async D => { await D.load(); await D.elements(); await D.ocl(); }).catch(() => {}), 900);
+(async () => { await I18N.load(); I18N.hookCanvas(); I18N.watch(document.body); await go(location.hash.slice(1) || 'chat'); await wait; $('#splash')?.classList.add('off'); setTimeout(() => $('#splash')?.remove(), 500); setTimeout(() => import('./chemdb.js').then(async D => { await D.load(); await D.elements(); await D.ocl(); }).catch(() => {}), 900);
 })();
 if (window.CORE_BRIDGE) import('./bridge.js').then(m => m.start(async () => { if (D.dataset.tab !== 'chat') { location.hash = 'chat'; await go('chat'); } return chat; }));

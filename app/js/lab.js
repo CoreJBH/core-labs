@@ -1,5 +1,6 @@
 // The experiment engine. Every kind of experiment is one record: what it asks for, how to read it from a sentence, how to work it out line by line, the examples it can run and the known values it is checked against.
 import { h, $, btn, seg, note, chart, select, store } from './ui.js';
+import * as I18N from './i18n.js';
 import { act, title } from './main.js'; import { lineDom, bigDom } from './nb.js';
 export const X = new Map(); const MODS = ['x_thermo', 'x_phase', 'x_sol', 'x_mech', 'x_solid', 'x_surf', 'x_poly', 'x_tern', 'x_synth'];
 export const FIELDS = ['평형과 반응', '반응 속도', '용액과 전기화학', '상태도', '열과 상변화', '기계적 성질', '확산과 열처리', '결정과 전자', '표면과 나노', '고분자와 유리', '합성 경로', '계산기와 안전'];
@@ -27,7 +28,18 @@ function like(e, t) { if (!SK.has(e.id)) { const m = new Map(); for (const [x, v
 /* a name in a sentence; one-letter names such as 금 or 은 count only at the start of a word, so particles are not taken for metals */
 export const named = (t, L) => { let b = null; for (const [k, n] of L) { const s = String(n).split(' (')[0]; let i = s.length > 1 ? t.indexOf(s) : t.search(new RegExp(`(?<![가-힣A-Za-z0-9])${s}(?=$|[^가-힣]|[은는이가을를의와과로도에]|판|봉|선|박)`)); if (i >= 0 && (!b || i < b[1] || i === b[1] && s.length > b[2])) b = [k, i, s.length]; } return b?.[0]; };
 /* free text -> experiment and values: an example matches exactly, otherwise the record's own pattern and the units decide */
-export function parse(t, whole) { if (whole || IDX) { EXACT ||= new Map(book().map(b => [norm(b.t), b])); const b = EXACT.get(norm(t)); if (b) return { id: b.e.id, v: b.v, sure: 1 }; } if (/조성물|산화물계|화합물|상태도/.test(t) && /CaO|SiO2|SiO₂|Al2O3|MgO|산화칼슘|알루미나|실리카|마그네시아/.test(t)) t = t.replace(/(?<!금속간)화합물/g, '금속간화합물').replace(/조성물/g, '합금').replace(/산화물계/g, '합금계'); const hits = []; for (const e of X.values()) { if (!e.re) continue; const m = t.match(e.re); if (m) hits.push({ e, m }); } if (!hits.length) return null; hits.sort((a, b) => (b.e.pr || 0) - (a.e.pr || 0) || b.m[0].length - a.m[0].length); for (const c of hits) { const r = one_(c.e, t); if (r) return r; } return null; }
+let EXEN = null;
+export function parse(t, whole) {
+  if (I18N.isEn() && /[A-Za-z]/.test(t) && !/[\uac00-\ud7a3]/.test(t)) {
+    EXEN ||= new Map(book().map(b => [norm(I18N.tr(b.t)).toLowerCase(), b]));
+    const b = EXEN.get(norm(t).toLowerCase());
+    if (b) return { id: b.e.id, v: b.v, sure: 1 };
+    const k = I18N.koish(t);
+    if (k !== t) { const r = parse_(k, whole); if (r) return r; }
+  }
+  return parse_(t, whole);
+}
+function parse_(t, whole) { if (whole || IDX) { EXACT ||= new Map(book().map(b => [norm(b.t), b])); const b = EXACT.get(norm(t)); if (b) return { id: b.e.id, v: b.v, sure: 1 }; } if (/조성물|산화물계|화합물|상태도/.test(t) && /CaO|SiO2|SiO₂|Al2O3|MgO|산화칼슘|알루미나|실리카|마그네시아/.test(t)) t = t.replace(/(?<!금속간)화합물/g, '금속간화합물').replace(/조성물/g, '합금').replace(/산화물계/g, '합금계'); const hits = []; for (const e of X.values()) { if (!e.re) continue; const m = t.match(e.re); if (m) hits.push({ e, m }); } if (!hits.length) return null; hits.sort((a, b) => (b.e.pr || 0) - (a.e.pr || 0) || b.m[0].length - a.m[0].length); for (const c of hits) { const r = one_(c.e, t); if (r) return r; } return null; }
 /* one experiment read from the sentence, or null when it still misses something it needs */
 function one_(e, t) { const tp = like(e, t); if (tp) return { id: e.id, v: tp, sure: 1 }; const v = e.parse ? e.parse(t) || {} : {}, used = {}; for (const i of e.in) { if (v[i.k] !== undefined) continue; if (i.one) { const o = i.one.filter(([a, b]) => t.toLowerCase().includes(String(b).toLowerCase()) || String(a).length > 1 && t.includes(String(a))).sort((a, b) => String(b[1]).length - String(a[1]).length)[0]; if (o) v[i.k] = o[0]; } else if (!i.txt && i.u) { const re = UN[i.u] || new RegExp(`(\\d+(?:\\.\\d+)?)\\s*${i.u.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}(?![a-zA-Z])`, 'g'), M = [...t.matchAll(re)], k = used[i.u] || 0; if (M[k]) { v[i.k] = +M[k][1].replace('−', '-'); used[i.u] = k + 1; } } } if (e.need && !e.need(v)) return null; return { id: e.id, v, pr: e.pr || 0 }; }
 /* ---- pages: list by field with search, and one page per experiment ---- */
