@@ -16,7 +16,26 @@
 | 3성분 등온 단면 | 18개 |
 | 미리 풀어 둔 분자 | GFN2-xTB로 약 53,000가지, DFT(B3LYP/def2-SVP)로 416가지 |
 | 알려진 값과 맞춰 본 확인 | 316개, 모두 통과 |
-| 예시에 없는 평범한 질문 확인 | 127개, 모두 제 실험으로 감 |
+| 예시에 없는 평범한 질문 확인 | 127개 중 125개가 제 실험으로 감 |
+| 폰 AI 시험 (200문항) | 정답 194, 오답 1, 보류 5 |
+| 못 하는 일 거부 (90문항) | 90개 모두 거부 |
+
+## 폰 안에서 도는 AI
+
+채팅에 적은 말을 어느 실험으로 보낼지는 폰 안의 작은 모델이 고릅니다. 인터넷은 쓰지 않습니다.
+
+- 모델 파일: `app/data/router.parts/` (구글 FunctionGemma 270M을 Core Labs 질문으로 다시 학습시키고 8비트로 줄인 변형본, 약 110MB). 깃허브가 파일 하나에 100MB 넘는 것을 받지 않아 네 조각으로 나눠 두었습니다. 받은 뒤 한 번 합쳐 주세요.
+
+```
+python3 tools/join-router.py      # app/data/router.bin 을 만듭니다
+```
+
+- 돌리는 쪽은 `app/data/router.wasm`(소스는 `wasm/`)입니다.
+- Gemma 이용 약관을 따릅니다. [NOTICE.md](NOTICE.md)를 보세요.
+
+## 실험계획서
+
+주문을 받으면 바로 계산하지 않고, 어떤 실험을 어떤 값으로 돌릴지 적은 계획서를 채팅 안에 먼저 보여 줍니다. 값은 그 자리에서 고칠 수 있고, 앱이 정한 값에는 '가정'이라고 적습니다. 다른 실험으로 바꾸거나, 돌린 뒤 값을 고쳐 다시 돌릴 수도 있습니다. 팝업 창은 쓰지 않습니다.
 
 주요 기능
 
@@ -44,6 +63,7 @@ mcp/        MCP 서버. 컴퓨터의 Claude가 같은 계산을 쓸 수 있습�
 ## 돌려 보기
 
 ```
+python3 tools/join-router.py             # 모델 파일을 먼저 합치고
 cd app && python3 -m http.server 8080    # 그다음 http://localhost:8080
 ```
 
@@ -52,21 +72,24 @@ cd app && python3 -m http.server 8080    # 그다음 http://localhost:8080
 우분투에서 `aapt`, `apksigner`, `zipalign`, `dalvik-exchange`, `libandroid-23-java`, `android-framework-res`가 필요합니다.
 
 ```
-android/build.sh <앱 폴더> <버전 코드> <버전 이름> <키스토어> <비밀번호 파일> <out.apk>
-android/build_unsigned.sh <앱 폴더> <버전 코드> <버전 이름> x x <out.apk>   # 서명 없이
+python3 tools/join-router.py                                    # 모델 파일 먼저
+android/build_unsigned.sh <앱 폴더> <버전 코드> <버전 이름> x x <out.apk>
+python3 android/make-unsigned.py <바탕 apk> app <out.apk> 0.8.3 803   # 틀만 가져다 쓸 때
 ```
 
-서명 키와 비밀번호 파일은 이 저장소에 없습니다. 자기 키로 서명하세요.
+서명 키와 비밀번호 파일은 이 저장소에 없습니다. 자기 키로 서명하세요. 설치 파일은 릴리즈에 올라갑니다.
 
 ## 검사
 
 ```
 checks/apkmatch.sh <apk> app       # APK 속 앱이 이 폴더와 같은지 (unzip과 python3만 있으면 됩니다)
+python3 checks/retest.py           # 입력값 검사
+node checks/extended.mjs           # 0.6.2에서 넣은 되돌이 검사
 ```
 
 checks/ask.json은 예시에 없는 평범한 말투의 질문 127개와, 각 질문이 가야 할 실험(과 일부는 그 값)을 적어 둔 목록입니다.
 
-알려진 값 316개, 그 질문 127개, 화면이 모두 열리는지, 왼쪽 메뉴가 모든 화면과 폭에서 열리는지는 브라우저를 띄워서 보는 검사라 개발 쪽에서 돌립니다.
+폰 AI 시험(200문항, 90문항, 물질 219문장)은 학습 쪽 자료라 이 저장소에는 없습니다. 알려진 값 316개, 그 질문 127개, 화면이 모두 열리는지, 왼쪽 메뉴가 모든 화면과 폭에서 열리는지는 브라우저를 띄워서 보는 검사라 개발 쪽에서 돌립니다.
 
 ## 자료와 라이선스
 

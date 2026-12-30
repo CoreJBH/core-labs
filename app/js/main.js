@@ -1,3 +1,5 @@
+// the phone model wakes up quietly after the first screen; until then an order simply waits for it
+setTimeout(() => import('./router.js').then(r => r.load()).catch(() => {}), 1200);
 // Core Labs: splash, the four tabs, and the pages that open from them.
 import { $, h, btn, store } from './ui.js';
 const D = document.body, svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`, panel = $('#panel');

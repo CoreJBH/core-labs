@@ -6,6 +6,8 @@ const E = []; export default E; const CA = '계산기와 안전';
 const C = k => k === null || k === undefined || k === '' ? null : +k - 273.15;
 const PROPS = [['mp', '녹는점'], ['bp', '끓는점'], ['d', '밀도'], ['M', '분자량'], ['en', '전기음성도'], ['flash', '인화점'], ['auto', '발화점'], ['ri', '굴절률'], ['hard', '경도']];
 const PW = [['mp', /녹는\s?점|녹는\s?온도|융점|어는\s?점/], ['bp', /끓는\s?점|끓는\s?온도|비등점|기화\s?온도/], ['flash', /인화점/], ['auto', /발화점|자연\s?발화/], ['ri', /굴절률/], ['en', /전기\s?음성도/], ['d', /밀도|비중/], ['M', /분자량|몰\s?질량|화학식량|원자량/], ['hard', /경도|단단한?\s?정도|모스/]];
+// the property word goes out together with its particle, or the 은 of '녹는점은' would be read as silver
+const cut = (t, r) => t.replace(new RegExp(`(?:${r.source})(?:(?:은|는|이|가|을|를|도|의)(?:요)?(?![가-힣]))?`, 'g'), ' ');
 const NOPE = /분포|선도|차트|지도|범함수|상태\s?밀도|전자\s?밀도|확률\s?밀도|에너지\s?밀도|전류\s?밀도|대비|비교해|고르|골라|추천|합금|wt\s?%|질량\s?%|상태도|나노\s?입자|\d\s?nm|결정\s?구조로|격자\s?상수|단위\s?세포|전환율|고유\s?점도|중합/;
 const ELKO = '수소 헬륨 리튬 베릴륨 붕소 탄소 질소 산소 플루오린 네온 나트륨 마그네슘 알루미늄 규소 인 황 염소 아르곤 칼륨 칼슘 스칸듐 타이타늄 바나듐 크로뮴 망가니즈 철 코발트 니켈 구리 아연 갈륨 저마늄 비소 셀레늄 브로민 크립톤 루비듐 스트론튬 이트륨 지르코늄 나이오븀 몰리브데넘 테크네튬 루테늄 로듐 팔라듐 은 카드뮴 인듐 주석 안티모니 텔루륨 아이오딘 제논 세슘 바륨 란타넘 세륨 프라세오디뮴 네오디뮴 프로메튬 사마륨 유로퓸 가돌리늄 터븀 디스프로슘 홀뮴 어븀 툴륨 이터븀 루테튬 하프늄 탄탈럼 텅스텐 레늄 오스뮴 이리듐 백금 금 수은 탈륨 납 비스무트 폴로늄 아스타틴 라돈 프랑슘 라듐 악티늄 토륨 프로트악티늄 우라늄 넵투늄 플루토늄 아메리슘 퀴륨 버클륨 캘리포늄 아인슈타이늄 페르뮴 멘델레븀 노벨륨 로렌슘 러더포듐 더브늄 시보귬 보륨 하슘 마이트너륨 다름슈타튬 뢴트게늄 코페르니슘 니호늄 플레로븀 모스코븀 리버모륨 테네신 오가네손'.split(' ');
 const ELS = async () => await DB.elements();
@@ -41,7 +43,7 @@ E.push({
     if (NOPE.test(t)) return {};
     const p = PW.find(([, r]) => r.test(t))?.[0]; if (!p) return {};
     if (p === 'hard' && (/\d/.test(t) || /비커스|로크웰|브리넬|HV|HB|HRC/i.test(t))) return {};
-    const rest = t.replace(PW.find(([k]) => k === p)[1], ' ').replace(/몇\s?(도|g|그램)?|얼마|알려\s?줘?|뭐야|어때|이야|야\?*|\?/g, ' ');
+    const rest = cut(t, PW.find(([k]) => k === p)[1]).replace(/몇\s?(도|g|그램)?|얼마|알려\s?줘?|뭐야|어때|이야|야\?*|\?/g, ' ');
     const s = DB.spot(rest)[0]?.s;
     if (s) return { q: s.ko || s.name, p };
     const e = ELKO.filter(n => new RegExp(`(?<![가-힣])${n}(?![가-힣])`).test(rest)).sort((a, b) => b.length - a.length)[0];
@@ -49,6 +51,19 @@ E.push({
     const f = rest.match(/(?<![A-Za-z])[A-Z][A-Za-z0-9]{1,11}(?![A-Za-z])/g) || [];
     for (const w of f) { const r = DB.get(w.toLowerCase()) || DB.find(w, 1)[0]; if (r) return { q: w, p }; }
     return { p };
+  },
+  // the router already chose this experiment: read everyday wording ("몇 도에서 끓어", "철의 ...") that the strict rule above leaves out
+  loose: (t, v) => {
+    const o = { ...v }, W = [['bp', /끓(?=는|어|기|을|나|고|니|냐|지|습)|기화하/], ['mp', /녹(?=는|아|기|을|나|고|니|냐|지|습)|얼(?=어|기|음|지|고|나|니|냐|까)|어는(?!\s?(?:정도|쪽|것))|굳(?=는|어|기|을|나|고)/], ['flash', /불(?:이|에)?\s?(?:잘\s?)?붙/], ['d', /무거[운워]|무겁|가벼[운워]|가볍/], ['hard', /단단/]];
+    if (!o.p) { const k = W.filter(([, r]) => r.test(t)).map(x => x[0]); if (k.length === 1) o.p = k[0]; }
+    if (!o.q) {
+      let r = t.replace(/글루코(?:스|오스)/g, '포도당'); for (const [, x] of [...PW, ...W]) r = cut(r, x);
+      const J = '(?:은|는|이|가|을|를|의|도|랑|이랑|하고|과|와|만|이라는|라는)?(?![가-힣])', c = [];
+      for (const x of DB.spot(r)) c.push([x.i, x.s.ko || x.s.name]);
+      for (const n of ELKO) { const m = r.match(new RegExp(`(?<![가-힣])${n}${J}`)); if (m) c.push([m.index, n]); }
+      c.sort((a, b) => a[0] - b[0] || b[1].length - a[1].length); if (c.length) o.q = c[0][1];
+    }
+    return o;
   },
   need: v => !!v.q && !!v.p,
   async run(v) {

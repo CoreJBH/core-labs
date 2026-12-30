@@ -4,6 +4,10 @@
 
 three.js(MIT, app/vendor/three.LICENSE.txt), OpenChemLib(BSD 3-Clause, app/vendor/openchemlib.LICENSE.txt).
 
+## 폰 AI 모델
+
+질문을 알아듣는 모델(app/data/router.bin)은 구글 FunctionGemma 270M을 Core Labs 질문으로 다시 학습시키고 8비트로 줄인 변형본입니다. Gemma 이용 약관을 따릅니다(app/vendor/gemma-NOTICE.txt, gemma-terms.txt, gemma-prohibited-use.txt).
+
 ## 자료
 
 열역학은 NASA TM-4513(미국 정부 공공자료), 물질 목록은 Wikidata와 Open Notebook Science(CC0), 상태도와 미리 계산해 둔 분자 값은 공개 도구(pycalphad, tblite, PySCF, RDKit)로 직접 계산한 결과입니다.

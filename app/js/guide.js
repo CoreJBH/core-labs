@@ -1,3 +1,14 @@
+import {focus,unquantified} from './nuance.js';
+import {signals,outside,physicalConflict,literalUnits} from './meaning.js';
+import {convert} from './units5.js';
+import {conflict,precise,clarify} from './intent-check.js';
+import {outOfScope,concepts} from './scope.js';
+import * as RT from './router.js';
+import * as SAID from './said.js';
+let scorer=null;export const setRouter=f=>{scorer=f}; // tests feed recorded scores through here
+const classify=t=>scorer?scorer(t):RT.classify(t).catch(e=>{if(e?.halt)throw e;return null});
+let held=null; // the last question that waited for a choice
+let near=[]; // what else the model thought of, offered when the plan shows the wrong experiment
 // Guard rails for a small on-device model. The model only sorts the order into one kind and copies words and numbers into a form.
 // Everything that needs judgement (defaults, step order, safety limits, scoring, the report) is code in this app.
 import * as DB from './chemdb.js';
@@ -33,5 +44,130 @@ export function steps(k, f) { switch (k) { case 'titration': { const ac = DB.ACI
 export async function verify(L) { const err = []; if (!Array.isArray(L) || !L.length) return ['steps가 비어 있어요']; if (L.length > 24) return ['steps는 24개까지예요']; await DB.load(); const V = new Set(), S = x => DB.get(String(x || '').toLowerCase()) || DB.spot(String(x || ''))[0]?.s, num = (i, s, k, a, b, must) => { const v = s[k]; if (v === undefined || v === null) { if (must) err.push(`${i + 1}번 ${s.do}: ${k}가 필요해요`); return; } if (!(+v >= a && +v <= b)) err.push(`${i + 1}번 ${s.do}: ${k}는 ${a}~${b}여야 해요 (받은 값 ${v})`); }, one = (i, s, k, L, must) => { if (s[k] === undefined && !must) return; if (!L.includes(s[k])) err.push(`${i + 1}번 ${s.do}: ${k}는 ${L.join(', ')} 중 하나여야 해요`); }, sb = (i, s, k) => { const r = S(s[k]); if (!r) err.push(`${i + 1}번 ${s.do}: '${s[k]}' 물질을 못 찾았어요`); else s[k] = r.key; }; L.forEach((s, i) => { const to = () => { if (!V.has(s.to)) err.push(`${i + 1}번 ${s.do}: '${s.to}' 용기를 먼저 vessel로 꺼내야 해요`); }; switch (s?.do) { case 'exp': break; case 'vessel': s.id ||= 'A'; V.add(s.id); s.ml ||= 100; num(i, s, 'ml', 1, 5000, 1); delete s.kind; delete s.mat; break; case 'add': to(); sb(i, s, 'what'); num(i, s, 'g', 1e-6, 5000); num(i, s, 'ml', 1e-3, 5000); num(i, s, 'M', 1e-9, 20); num(i, s, 'mol', 1e-12, 100); if (!s.g && !s.ml && !s.mol) err.push(`${i + 1}번 add: g, ml, mol 중 하나가 필요해요`); break; case 'stir': to(); num(i, s, 'rpm', 10, 2000); break; case 'heat': to(); num(i, s, 'T', -20, 1200, 1); break; case 'wait': num(i, s, 'min', 0, 43200, 1); break; case 'measure': to(); one(i, s, 'with', ['ph', 'temp', 'bal'], 1); break; case 'titrate': { to(); sb(i, s, 'with'); const ab = x => DB.ACID[x] || DB.BASE[x]; if (!ab(s.with)) err.push(`${i + 1}번 titrate: ${DB.ko(s.with)}은(는) 산이나 염기가 아니라서 적정액으로 쓸 수 없어요`); if (!L.slice(0, i).some(q => q.do === 'add' && q.to === s.to && ab(q.what))) err.push(`${i + 1}번 titrate: 용기에 pKa 자료가 있는 산이나 염기가 있어야 해요`); num(i, s, 'M', 1e-5, 10, 1); s.indicator ||= 'BTB'; one(i, s, 'indicator', Object.keys(DB.INDI)); break; } case 'mixreact': sb(i, s, 'a'); if (s.b) sb(i, s, 'b'); if (s.basis) one(i, s, 'basis', ['sto3g', '321g', '631gs']); break; case 'molecule': sb(i, s, 'what'); if (s.basis) one(i, s, 'basis', ['sto3g', '321g', '631gs']); if (s.show) one(i, s, 'show', ['homo', 'lumo', 'dens', 'esp', 'shape']); break; case 'instr': one(i, s, 'kind', ['ftir', 'raman', 'uvvis', 'nmr', 'xps', 'xrd', 'sem', 'tem', 'afm'], 1); if (s.what) sb(i, s, 'what'); num(i, s, 'kV', .5, 300); num(i, s, 'fov', 10, 1e5); num(i, s, 'thick', 10, 300); break; case 'sam': sb(i, s, 'what'); s.metal ||= 'Au'; one(i, s, 'metal', ['Au', 'Ag', 'Cu', 'Pt']); break; case 'crystal': if (typeof s.id !== 'string') err.push(`${i + 1}번 crystal: id가 필요해요`); break; case 'ashby': one(i, s, 'goal', Object.keys(GOAL), 1); if (s.lim !== undefined && !(Array.isArray(s.lim) && s.lim.every(q => Array.isArray(q) && ['rho', 'E', 'sy', 'sf', 'ts', 'K', 'k', 'al', 're'].includes(q[0]) && ['min', 'max'].includes(q[1]) && isFinite(q[2])))) err.push(`${i + 1}번 ashby: lim은 [["rho", "max", 3]] 꼴이에요`); break; case 'tensile': case 'melt': one(i, s, 'metal', METAL, 1); num(i, s, 'T', 5, 1200); num(i, s, 'w', 4, 8); num(i, s, 'R', 8, 16); break; default: err.push(`${i + 1}번: '${s?.do}'라는 도구는 없어요`); } }); return err; }
 /* what to ask when the order is missing something */
 export async function ask(text) { await DB.load(); if (/상태도|상\s?분율|공정\s?(점|온도)|액상선|고상선/.test(text)) { const PH = await import('./phase.js').catch(() => null), XP = await import('./x_phase.js').catch(() => null); const pair = text.match(/(?<![A-Za-z])([A-Z][a-z]?)\s?[-–]\s?([A-Z][a-z]?)(?![a-zA-Z\d])/); if (pair && XP && !XP.sysOf(text)) return { q: `${pair[1]}-${pair[2]} 상태도는 앱에 없어요. 상태도 화면에서 들어 있는 계를 볼 수 있어요.`, chips: ['Fe-C 상태도', 'Cu-Ni 상태도', 'Pb-Sn 상태도'] }; } const E = Object.entries(KIND).filter(([, v]) => v.re.test(text)); const k = E[0]?.[0], subs = DB.spot(text); if (!k) return metalAsk(text) || (subs.length ? { q: `${subs[0].s.ko}${J(subs[0].s.ko,'으로')} 무엇을 해 볼까요?`, chips: [`${subs[0].s.ko} 분자를 계산해줘`, `${subs[0].s.ko}${J(subs[0].s.ko,'을')} 물에 녹여줘`, ...(DB.ACID[subs[0].s.key] || DB.BASE[subs[0].s.key] ? [`${subs[0].s.ko} 적정해줘`] : [])] } : null); const m = Object.values(KIND[k].slots).find(v => v[2]); return { k, q: k === 'react' && subs.length === 1 ? `${subs[0].s.ko}를 무엇과 섞을까요?` : m[1], chips: KIND[k].chips }; }
-/* ---- the loop around a phone model: classify, fill, check, retry twice, then rules, then ask ---- */
-export async function interpret(text, llm, rules) { const log = []; await DB.load(); const d=direct(text); if(d)return d; if(metalNamed(text)&&/분자\s?계산|물에\s?(?:녹이|녹여)/.test(text)&&!/반응|염산|황산|질산|적정|전해|용해도/.test(text))return {steps:[],notes:[],ask:metalAsk(text),by:'ask',log}; const J = s => { try { return JSON.parse(String(s).match(/\{[\s\S]*\}/)?.[0]); } catch { return null; } }; if (llm) try { let k = J(await llm(promptKind(text), { grammar: grammarKind(), max: 16 }))?.kind; log.push('종류: ' + k); if (KIND[k] && k !== 'solution') { let err = ''; for (let n = 0; n < 3; n++) { const f = J(await llm(promptForm(k, text, err), { grammar: grammarForm(k), max: 160 })), r = await check(k, f, text); if (!r.bad.length) { const L = steps(k, r.out), e = await verify(L); if (!e.length) return { steps: L, notes: r.note, by: 'llm', log }; r.bad = e.map(why => ({ why })); } err = r.bad.map(b => b.why).join(', '); log.push(`다시: ${err}`); } } } catch (e) { log.push('모델 오류: ' + e.message); } const BK = await import('./book.js'), whole = await BK.exact(text).catch(() => null); if (whole) return { steps: whole.map(s => ({ ...s })), notes: [], by: 'book', log }; if (/(재료|소재)\S*\s.*(추천|골라|고르|찾아|뭐가\s?좋)|(재료|소재)\s?(추천|골라)/.test(text)) { const m = rules(text); if (m.steps[0]?.do === 'ashby') return { ...m, by: 'rules', log }; } const LB = await import('./lab.js'); await LB.ready(); const x = LB.parse(text), asExp = x => { const e = LB.X.get(x.id), had = Object.keys(x.v || {}), D = (e?.in || []).filter(i => !had.includes(i.k) && !i.txt && i.d !== undefined && !i.one).map(i => `${i.n} ${i.d}${i.u ? ' ' + i.u : ''}`); return { steps: [{ do: 'exp', id: x.id, v: x.v }], notes: D.length && /\d/.test(text) ? [`말하지 않은 값은 기본값으로 했어요: ${D.join(', ')}`] : [], by: 'lab', kind: 'exp', log }; }; if (x && (x.sure || x.pr >= 3)) return asExp(x); if (/결정\s?구조|X\s?선\s?회절|격자|\(\d\s?\d\s?\d\)\s?표면/.test(text) && !/TEM|\d\s*nm|가루/i.test(text)) { const id = await BK.crystalIn(text); if (id) return { steps: [{ do: 'crystal', id }], notes: [], by: 'rules', log }; } const p = rules(text); if (p.steps.length) { const e = await verify(p.steps); if (!e.length) return { ...p, by: 'rules', log }; log.push(...e); p.notes = e; } if (x) return asExp(x); const y = LB.parse(text, 1); if (y) return asExp(y); const a = await ask(text); return { steps: [], notes: p.notes, ask: a, by: 'ask', log }; }
+/* Preserve exact examples and rules before a single optional, validated suggestion. */
+const refuse=()=>{const c=clarify();c.ask={...c.ask,fresh:true};return c};
+const squash=t=>t.normalize('NFKC').replace(/[\s·.,?!~]/g,'').toLowerCase();
+/* The phone model picks one registered experiment; this code decides whether that pick is safe to use. */
+async function understand(text,rules,LB,pick){
+ const titled=[...LB.X.values()].filter(e=>squash(e.n)===squash(text)),was=held;held=null;
+ if(titled.length===1)return chosen(LB,titled[0].id,was?.ids.includes(titled[0].id)?was.text:'','choice');
+ const P=await classify(text);if(!P)return null;near=P.filter(([k])=>LB.X.has(k)).slice(0,4).map(([k])=>k);
+ const [[top,p1],[,p2]]=P,at=Object.fromEntries(P),ids=P.filter(([k])=>LB.X.has(k)).slice(0,3).map(([k])=>k),top3=ids;
+ const x=LB.parse(text),known=LB.X.has(top);
+ const dia=text.match(/^\s*(.{3,24}?)\s*(?:합금\s*)?(?:평형\s*)?상태도\s*(?:를|을|좀)?\s*(?:보여|그려|띄워|열어)?\s*(?:줘|주세요|줄래)?\s*[.?!~]*$/u);
+ if(dia&&!/\d/.test(dia[1]))for(const id of ['tern','pdlever']){const r=chosen(LB,id,text,'catalog');if(r.steps[0]?.v.s)return r;if(id==='pdlever'&&r.ask)return r}
+ const wait=(first=[])=>{const ids=[...new Set([...first,...top3.filter(k=>!first.length||at[k]>.02)])].slice(0,3);held={text,ids};return {steps:[],notes:[],by:'ask',log:[],ask:{fresh:true,q:'무엇을 계산할지 골라 주세요.',chips:ids.map(k=>LB.X.get(k).n)}}};
+ if(outOfScope(text)||physicalConflict(text)||outside(text)&&(!known||p1<.9))return refuse();
+ const odd=conflict(text);if((unquantified(text)||odd)&&(!known||p1<({twice:.97,contrast:.7,near:.97}[odd]||.9)))return refuse();
+ const u=convert(text,LB.X.get('unit'));if(u)return u;
+ if(top==='tools'||pick&&(!known||p1<PASS.p))return 'rules';
+ if(top==='unknown')return x&&x.pr>=3&&p1<.6?chosen(LB,x.id,text,'lab'):x?wait([x.id]):refuse(); // offered as a button, never run unasked
+ // two different molar concentrations in one order: a strong one is thinned to a weak one
+ if((top==='prep'||top==='dilu')&&new Set([...text.matchAll(/(\d+(?:\.\d+)?)\s*(?:M|mM|µM|mol\/L|몰농도)(?![A-Za-z])/g)].map(m=>m[0].replace(/\s/g,''))).size===2)return chosen(LB,'dilu',text,'lab');
+ if(x?.id===top)return chosen(LB,top,text,'lab');
+ const pattern=precise(text),strong=focus(text,pattern.length?pattern:signals(text).paired);
+ if(strong.length===1&&strong[0]===top)return chosen(LB,top,text,'catalog');
+ if(p1>=PASS.p&&p1>=PASS.r*p2||p1>=.3&&p1>=8*p2)return chosen(LB,top,text,'llm');
+ // the model is unsure: a rule may settle it, but only among the model's own first three
+ if(strong.length===1&&ids.includes(strong[0])&&(!x||x.id===strong[0]||!ids.includes(x.id)))return chosen(LB,strong[0],text,'catalog');
+ if(x&&ids.includes(x.id)&&at[x.id]>.1&&strong.length!==1)return chosen(LB,x.id,text,'catalog');
+ return wait(x&&!ids.includes(x.id)?[x.id]:[]);
+}
+export const PASS={p:.5,r:3};
+// An alloy the app has no diagram for must not be answered with another alloy's diagram.
+const ALIAS={크롬:'Cr',티타늄:'Ti',티탄:'Ti',망간:'Mn',실리콘:'Si',니오븀:'Nb',몰리브덴:'Mo',탄탈륨:'Ta'};
+function missingAlloy(e,v,text){
+ if(!/^(?:pd|tern)/.test(e.id))return null;
+ const i=e.in.find(i=>i.k==='s'&&i.one);if(!i||!i.one.some(o=>/^[A-Z][a-z]?-[A-Z][a-z]?/.test(o[0])))return null;
+ const KO={...ALIAS},el=k=>k.replace(/Cg$/,'C').split('-');
+ for(const x of LB_SYS(e,i)){const n=x[1].replace(/\s*\(.*$/,'').split('-'),k=el(x[0]);if(n.length===k.length)n.forEach((w,j)=>{if(/^[A-Z][a-z]?$/.test(k[j])&&/^[가-힣]+$/.test(w))KO[w]=k[j]})}
+ const got=new Set(),all=new Set(Object.values(KO));
+ for(const m of text.matchAll(/(?<![A-Za-z])[A-Z][a-z]?(?:\s?[-–]\s?[A-Z][a-z]?)+(?![a-zA-Z\d])/g))for(const k of m[0].split(/\s?[-–]\s?/))if(all.has(k))got.add(k);
+ for(const w in KO)if(new RegExp(w.length>1?w:'(?<![가-힣])'+w+'(?=$|[\\s,·-]|과|와|에|이랑|하고|\\d)').test(text))got.add(KO[w]);
+ for(const m of SAID.mentions(text))if(m.el)got.add(m.el);
+ if(got.size<2||Object.hasOwn(v,'s')&&[...got].every(k=>el(v.s).includes(k)))return null;
+ if(!Object.hasOwn(v,'s')){const own=i.one.find(o=>{const k=el(o[0]);return k.length===got.size&&k.every(x=>got.has(x))});if(own){v.s=own[0];return null}}
+ const near=i.one.map(o=>o[0]).filter(k=>/^[A-Za-z-]+$/.test(k)&&el(k).some(x=>got.has(x))).sort((a,b)=>el(b).filter(x=>got.has(x)).length-el(a).filter(x=>got.has(x)).length).slice(0,3);
+ return {steps:[],notes:[],by:'ask',log:[],ask:{fresh:true,q:[...got].join('-')+' 상태도는 앱에 없어요. 들어 있는 합금계로 다시 물어봐 주세요.',chips:near.map(k=>k+' 상태도')}};
+}
+const LB_SYS=(e,i)=>[...i.one,...(SYSTEMS||[])];let SYSTEMS=null;
+// numbers that ended up inside a list such as "28, 6" are no longer unused
+const unused=(left,v)=>{const has=Object.values(v).flatMap(x=>[...String(x).matchAll(/\d+(?:\.\d+)?/g)].map(m=>+m[0]));return left.filter(s=>!has.includes(parseFloat(s)))};
+const askBack=a=>({steps:[],notes:[],by:'ask',log:[],ask:{fresh:true,q:a.ask,chips:a.chips||[]}});
+export function stock(e,v){const fill={};if(/^(?:pd|tern)/.test(e.id)&&v.s&&v.s!==e.in.find(i=>i.k==='s')?.d){const X=(e.ex?.()||[]).filter(x=>x[1]?.s===v.s),m=X[X.length>>1]?.[1]||{};for(const i of e.in)if(!Object.hasOwn(v,i.k)&&typeof m[i.k]==='number')fill[i.k]=m[i.k]}return fill}
+function chosen(LB,id,text,by){
+ text=text.replace(/(?:\d+(?:\.\d+)?\s*)?[^\s,]+\s*(?:말고|아니고|아니라)\s+(?=\S{2})/gu,''); // what was ruled out gives no values
+ const e=LB.X.get(id);let {v,left}=LB.read(id,text);
+ SYSTEMS||=['pdlever','tern'].flatMap(k=>LB.X.get(k)?.in.find(i=>i.k==='s')?.one||[]);
+ const none=missingAlloy(e,v,text);if(none)return none;
+ // the stock composition belongs to the stock alloy: another alloy borrows a worked example of its own
+ const fill=stock(e,v);
+ const dflt=i=>Object.hasOwn(fill,i.k)?fill[i.k]:i.d;
+ if(e.loose){Object.assign(v,e.loose(text,v)); // a stored value is never answered for a stand-in substance or property
+  const miss=e.in.filter(i=>!v[i.k]);if(miss.length)return {steps:[],notes:[],by:'ask',log:[],ask:{fresh:true,q:'어떤 물질의 어떤 값이 궁금한지 함께 적어 주세요. 예: 아세톤 끓는점',chips:[]}};}
+ if(id==='retro'&&v.q){ // the target alone, without the words that ask for it
+  const q=text.replace(/(?:을|를|의|은|는)?\s*(?:만드|만들|합성|제조|뭐부터|무슨|어떤|어떻게|거꾸로).*$/u,'').trim(),at=q&&DB.spot(q)[0]?.s;
+  if(at)v.q=at.ko||at.key;else if(q.length<2||/(?:^|\s)(?:이|그|저)\s|목표|완성품|원료|전구체|분자|물질|단계|약물|루트|경로/u.test(q))delete v.q;else v.q=q;
+ }
+ if(id==='compare'&&!v.s){const at=DB.spot(text)[0]?.s;if(at)v.s=at.f||at.ko}
+ const said=SAID.fill(e,text,v);if(said?.ask)return askBack(said);if(said){Object.assign(fill,said.fill);left=unused(left,{...v,used:(said.used||[]).join(' ')})}
+ const full=Object.fromEntries(e.in.map(i=>[i.k,Object.hasOwn(v,i.k)?v[i.k]:dflt(i)])),show=(i,x)=>i.n+' '+(i.one?.find(o=>o[0]===x)?.[1]??x)+(i.u?' '+i.u:'');
+ const mine=e.in.filter(i=>Object.hasOwn(v,i.k)&&(!i.if||i.if(full))).map(i=>show(i,v[i.k])),base=e.in.filter(i=>!Object.hasOwn(v,i.k)&&i.d!==undefined&&i.d!==''&&(!i.if||i.if(full))).map(i=>show(i,dflt(i)));
+ const notes=by==='lab'&&!left.length?(base.length&&/\d/.test(text)?['말하지 않은 값은 기본값으로 했어요: '+base.join(', ')]:[]):['이렇게 이해했어요 · '+[e.n,...mine].join(', '),...(base.length?['앱 기본값 · '+base.join(', ')]:[]),...(left.length?['어디에 쓸지 몰라 넣지 않은 값 · '+left.join(', ')]:[])];
+ if(said?.notes?.length)notes.push(...said.notes);
+ return {steps:[{do:'exp',id,v:{...fill,...v}}],said:Object.keys(v),notes,by:left.length&&by==='lab'?'catalog':by,kind:'exp',log:[]};
+}
+/* the same words read again for another experiment, when the plan is switched by hand */
+export async function reread(id,text){const LB=await import('./lab.js');await LB.ready();await DB.load();await SAID.ready();let r=null,v={};try{r=chosen(LB,id,text||'','choice')}catch{}if(r?.steps.length)return r;try{v=LB.read(id,text||'').v||{}}catch{}return {steps:[{do:'exp',id,v}],said:Object.keys(v),notes:r?.ask?[r.ask.q]:[]}}
+/* Preserve exact examples and rules before a single optional, validated suggestion. */
+export async function interpret(text, llm, rules) { near=[]; const r = await interpret_(text, llm, rules); if (near.length) r.near = near; return r; }
+async function interpret_(text, llm, rules) { const log = [];
+ const routed=scorer||await RT.wait().catch(e=>{if(e?.halt)throw e;return false});
+ if(!routed&&outOfScope(text))return {steps:[],notes:[],by:'ask',log,ask:{q:'계산할 실험과 조건을 하나씩 적어 주세요.',chips:[]}};
+ if(!routed&&(unquantified(text)||conflict(text)||outside(text)||physicalConflict(text)))return clarify();
+ await DB.load(); await SAID.ready(); const d=direct(text); if(d)return d; if(metalNamed(text)&&/분자\s?계산|물에\s?(?:녹이|녹여)/.test(text)&&!/반응|염산|황산|질산|적정|전해|용해도/.test(text))return {steps:[],notes:[],ask:metalAsk(text),by:'ask',log}; const BK = await import('./book.js'), whole = await BK.exact(text).catch(() => null); if (whole) return { steps: whole.map(s => ({ ...s })), notes: [], by: 'book', log }; const pick=/(재료|소재)\S*\s.*(추천|골라|고르|찾아|뭐가\s?좋)|(재료|소재)\s?(추천|골라)/.test(text); if (pick&&!routed) { const m = rules(text); if (m.steps[0]?.do === 'ashby') return { ...m, by: 'rules', log }; } const LB = await import('./lab.js'); await LB.ready(); const x = LB.parse(text), asExp = x => { const e = LB.X.get(x.id); let more=null,told=x.sure?null:Object.keys(x.v||{}); if(!x.sure&&e){x={...x,v:{...x.v}};more=SAID.fill(e,text,x.v);if(more?.ask)return askBack(more);told=Object.keys(x.v);if(more)x.v={...more.fill,...x.v}} const had = Object.keys(x.v || {}), D = (e?.in || []).filter(i => !had.includes(i.k) && !i.txt && i.d !== undefined && !i.one).map(i => `${i.n} ${i.d}${i.u ? ' ' + i.u : ''}`); return { steps: [{ do: 'exp', id: x.id, v: x.v }], ...(told?{said:told}:{}), notes: D.length && /\d/.test(text) ? [`말하지 않은 값은 기본값으로 했어요: ${D.join(', ')}`, ...(more?.notes||[])] : [...(more?.notes||[])], by: 'lab', kind: 'exp', log }; }; if(x?.sure)return asExp(x);
+ if(routed){const r=await understand(text,rules,LB,pick);if(r&&r!=='rules')return r;if(r==='rules'){const p=rules(text);if(p.steps.length){const e=await verify(p.steps);if(!e.length)return {...p,by:'rules',log};log.push(...e)}if(x)return asExp(x);const a=await ask(text);return {steps:[],notes:p.notes,ask:a||refuse().ask,by:'ask',log}}}
+ const units=convert(text,LB.X.get('unit'));
+ if(units)return units;
+ const pattern=precise(text), signal=signals(text);
+ const strong=focus(text,pattern.length?pattern:signal.paired);
+ if(pattern.length>0&&signal.paired.some(k=>!pattern.includes(k))&&/(?:그리고|하고|이랑|랑|,|동시에|한꺼번에)/.test(text))return clarify();
+ if(strong.length>1)return clarify();
+ if(strong.length===1&&strong[0]!==x?.id&&LB.X.has(strong[0])){
+   const id=strong[0],e=LB.X.get(id),v=(await import('./shortlist.js')).fields(text,e)??literalUnits(text,e);
+   if(v){const m=SAID.fill(e,text,v);if(m?.ask)return askBack(m);if(m)for(const k in m.fill)v[k]??=m.fill[k]}
+   if(id==='mixany'&&!Object.keys(v||{}).length)return clarify();
+   if(v!==null&&text.length<=320&&!/[<>]/.test(text)){
+    const notes=['계산할 실험 · '+e.n];
+    for(const i of e.in){
+      if(i.if)continue;
+      const user=Object.hasOwn(v,i.k),val=user?v[i.k]:i.d;
+      if(val!==undefined)notes.push((user?'입력 · ':'앱 기본값 · ')+i.n+' '+(i.one?.find(x=>x[0]===val)?.[1]??val)+(i.u||''));
+    }
+    return {steps:[{do:'exp',id,v}],by:'catalog',notes,kind:'exp',log};
+   }
+ }
+ if (x && x.pr>=3) return asExp(x); if (/결정\s?구조|X\s?선\s?회절|격자|\(\d\s?\d\s?\d\)\s?표면/.test(text) && !/TEM|\d\s*nm|가루/i.test(text)) { const id = await BK.crystalIn(text); if (id) return { steps: [{ do: 'crystal', id }], notes: [], by: 'rules', log }; } const p = rules(text); if (p.steps.length) { const e = await verify(p.steps); if (!e.length) return { ...p, by: 'rules', log }; log.push(...e); p.notes = e; } if (x) return asExp(x); 
+  // A model may only propose a validated route after all existing rules fail.
+  if(text.length<=320 && !/[<>]/.test(text)){
+    const hints=concepts(text);
+    if(hints.length>1)return {steps:[],notes:[],by:'ask',log,ask:{q:'여러 실험에 해당해요. 먼저 구할 값 하나만 적어 주세요.',chips:[]}};
+    const specific=hints.length===1&&LB.X.has(hints[0]);
+    try{
+      let r=null;
+      if(specific){
+        const id=hints[0],e=LB.X.get(id),v=(await import('./shortlist.js')).fields(text,e)??literalUnits(text,e);
+        if(v!==null){const m=SAID.fill(e,text,v);if(m?.ask)return askBack(m);if(m)for(const k in m.fill)v[k]??=m.fill[k];r={id,e,v,guess:[]}}
+      }
+      if(r){
+        const defaults=r.e.in.filter(i=>!Object.hasOwn(r.v,i.k)&&i.d!==undefined).map(i=>i.n+" "+(i.one?.find(o=>o[0]===i.d)?.[1]??i.d)+(i.u||""));
+        const values=Object.entries(r.v).map(([k,x])=>{
+          const i=r.e.in.find(f=>f.k===k);
+          return i.n+" "+(i.one?.find(o=>o[0]===x)?.[1]??x)+(i.u||"");
+        });
+        return {steps:[{do:'exp',id:r.id,v:r.v}],by:specific?'catalog':'llm',kind:'exp',log,
+          notes:["이렇게 이해했어요 · "+[r.e.n,...values].join(", "),...(defaults.length?["앱 기본값 · "+defaults.join(", ")]:[]),...(r.guess.length?["입력에서 확인되지 않아 제외한 항목 · "+r.guess.join(", ")]:[])]};
+      }
+    }catch(e){log.push("기기 내 분류를 사용할 수 없습니다.");}
+  }
+  const y = LB.parse(text, 1); if (y) return asExp(y); const a = await ask(text); return { steps: [], notes: p.notes, ask: a, by: 'ask', log }; }
