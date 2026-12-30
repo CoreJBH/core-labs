@@ -1,96 +1,96 @@
 # Core Labs
 
-폰에서 인터넷 없이 돌아가는 화학·재료공학 실험실 앱입니다. 화면과 결과는 한국어입니다.
+A chemistry and materials science lab app that runs on your phone without internet. The interface and results are in Korean.
 
-채팅창에 평소 말로 주문하면 앱이 계산해서, 왼쪽에 3D 그림, 오른쪽에 그래프, 아래에 계산 과정과 저장할 수 있는 Markdown 보고서를 내놓습니다. 실험 화면에 직접 들어가 값을 넣어 돌릴 수도 있습니다. 아무것도 밖으로 보내지 않고, 안드로이드 빌드에는 인터넷 권한이 없습니다.
+Ask for something in plain language in the chat, and the app calculates it and presents a 3D figure on the left, a graph on the right, and below them the calculation steps and a Markdown report you can save. You can also go directly into an experiment screen, enter values, and run it. Nothing is sent outside, and the Android build has no internet permission.
 
-## 들어 있는 것
+## What's inside
 
 | | |
 | --- | --- |
-| 실험 | 12개 분야, 112가지 |
-| 예시 | 문장 10,638개, 모두 실제로 돌아감 |
-| 물질 | 74,951가지 |
-| 결정 구조 | 414가지 |
-| 2성분 상태도 | 92개 |
-| 3성분 등온 단면 | 18개 |
-| 미리 풀어 둔 분자 | GFN2-xTB로 약 53,000가지, DFT(B3LYP/def2-SVP)로 416가지 |
-| 알려진 값과 맞춰 본 확인 | 319개, 모두 통과 |
-| 예시에 없는 평범한 질문 확인 | 127개 중 123개가 제 실험으로 감 |
-| 폰 AI 시험 (200문항) | 정답 194, 오답 1, 보류 5 |
-| 못 하는 일 거부 (90문항) | 90개 모두 거부 |
+| Experiments | 12 fields, 112 types |
+| Examples | 10,638 sentences, all actually run |
+| Substances | 74,951 |
+| Crystal structures | 414 |
+| Binary phase diagrams | 92 |
+| Ternary isothermal sections | 18 |
+| Pre-solved molecules | about 53,000 with GFN2-xTB, 416 with DFT(B3LYP/def2-SVP) |
+| Checks against known values | 319, all pass |
+| Plain questions not in the examples | 123 of 127 go to the right experiment |
+| On-phone AI test (200 questions) | 194 correct, 1 wrong, 5 abstained |
+| Refusing impossible requests (90 questions) | all 90 refused |
 
-## 폰 안에서 도는 AI
+## AI that runs on the phone
 
-채팅에 적은 말을 어느 실험으로 보낼지는 폰 안의 작은 모델이 고릅니다. 인터넷은 쓰지 않습니다.
+A small model on the phone chooses which experiment to send what you typed in the chat to. It does not use the internet.
 
-- 모델 파일: `app/data/router.parts/` (구글 FunctionGemma 270M을 Core Labs 질문으로 다시 학습시키고 8비트로 줄인 변형본, 약 110MB). 깃허브가 파일 하나에 100MB 넘는 것을 받지 않아 네 조각으로 나눠 두었습니다. 받은 뒤 한 번 합쳐 주세요.
+- Model file: `app/data/router.parts/` (a variant of Google's FunctionGemma 270M retrained on Core Labs questions and reduced to 8-bit, about 110MB). GitHub does not accept a single file over 100MB, so it is split into four parts. Join them once after downloading.
+
+  ```sh
+  python3 tools/join-router.py    # creates app/data/router.bin
+  ```
+
+- The runtime is `app/data/router.wasm` (source: `wasm/`).
+- It follows the Gemma terms. See [NOTICE.md](NOTICE.md).
+
+## Experiment plan
+
+When an order comes in, the app does not calculate right away. It first shows a plan in the chat stating which experiment it will run with which values. The values can be edited in place, and values the app chose on its own are marked as "assumptions". You can switch to a different experiment, or edit the values after running and run it again. There are no popups.
+
+Main features
+
+- Instrument analysis: XRD, FTIR, Raman, NMR, UV-Vis, GC-MS, mass spec, TGA, DSC, electrochemistry, titration, UV photoelectron spectroscopy, and more. Pick a substance and put it into the instrument.
+- Molecules: solves Hartree-Fock (STO-3G, 3-21G) on the phone to draw molecular orbitals, electron density, and electrostatic maps, and also shows pre-solved GFN2-xTB and DFT values.
+- Reactions: products, reaction energy, and atoms moving along the path.
+- Phase diagrams: phase fractions, intermetallic compounds, Scheil solidification, glass-forming range, ternary isothermal sections.
+- Materials: 3-axis Ashby material selection.
+- 17 retrosynthesis tracing rules. It refuses explosives, nerve agents, and regulated drugs.
+- Property lookup: answers a single value, such as a melting point, boiling point, density, or crystal structure, directly. If it is not in the table, it says so.
+- Parameter sweeps, identifying substances from your own FTIR·XRD data, exporting CSV·PNG·CIF·XYZ·Markdown, safety warnings, green chemistry metrics, Hansen solubility, Pourbaix diagrams, band structures and density of states.
+
+## Folders
 
 ```
-python3 tools/join-router.py      # app/data/router.bin 을 만듭니다
-```
-
-- 돌리는 쪽은 `app/data/router.wasm`(소스는 `wasm/`)입니다.
-- Gemma 이용 약관을 따릅니다. [NOTICE.md](NOTICE.md)를 보세요.
-
-## 실험계획서
-
-주문을 받으면 바로 계산하지 않고, 어떤 실험을 어떤 값으로 돌릴지 적은 계획서를 채팅 안에 먼저 보여 줍니다. 값은 그 자리에서 고칠 수 있고, 앱이 정한 값에는 '가정'이라고 적습니다. 다른 실험으로 바꾸거나, 돌린 뒤 값을 고쳐 다시 돌릴 수도 있습니다. 팝업 창은 쓰지 않습니다.
-
-주요 기능
-
-- 기기분석: SEM, TEM, AFM, FTIR, Raman, XRD, XPS, EDS. 물질을 골라 기계에 넣는 방식입니다.
-- 분자: 폰에서 하트리-폭(STO-3G, 3-21G)을 풀어 분자 궤도, 전자 밀도, 정전기 지도를 그리고, 미리 풀어 둔 GFN2-xTB와 DFT 값도 함께 보여 줍니다.
-- 반응: 생성물, 반응 에너지, 경로를 따라 움직이는 원자.
-- 상태도: 상 분율, 금속간화합물, 샤일 응고, 유리 생성 범위, 3성분 등온 단면.
-- 재료: 3축 애쉬비 재료 선택.
-- 합성 경로(역합성) 되짚기 규칙 17가지. 폭발물, 신경작용제, 규제 약물은 거절합니다.
-- 물성 값 찾기: 녹는점, 끓는점, 밀도, 분자량, 전기음성도, 인화점 같은 값 하나를 바로 답하고, 표에 없으면 없다고 말합니다.
-- 조건 훑기, 내 FTIR·XRD 자료로 물질 찾기, CSV·PNG·CIF·XYZ·Markdown 내보내기, 안전 경고, 그린 화학 지표, 한센 용해도, 푸르베 다이어그램, 띠 구조와 상태 밀도.
-
-## 폴더
-
-```
-app/        웹 앱: 빌드 단계 없는 정적 파일
+app/        web app: static files with no build step
   index.html
-  js/       화면과 계산 (ES 모듈)
-  data/     물질, 상태도, 열역학, 미리 계산해 둔 분자 값
+  js/       interface and calculations (ES modules)
+  data/     substances, phase diagrams, thermodynamics, precomputed molecule values
   vendor/   three.js, OpenChemLib
-android/    WebView 하나로 감싼 앱
-mcp/        MCP 서버. 컴퓨터의 Claude가 같은 계산을 쓸 수 있습니다
+android/    the app wrapped in a single WebView
+mcp/        MCP server. Claude on a computer can use the same calculations
 ```
 
-## 돌려 보기
+## Try it
 
-```
-python3 tools/join-router.py             # 모델 파일을 먼저 합치고
-cd app && python3 -m http.server 8080    # 그다음 http://localhost:8080
-```
-
-## 안드로이드 APK 만들기
-
-우분투에서 `aapt`, `apksigner`, `zipalign`, `dalvik-exchange`, `libandroid-23-java`, `android-framework-res`가 필요합니다.
-
-```
-python3 tools/join-router.py                                    # 모델 파일 먼저
-android/build_unsigned.sh <앱 폴더> <버전 코드> <버전 이름> x x <out.apk>
-python3 android/make-unsigned.py <바탕 apk> app <out.apk> 0.8.3 803   # 틀만 가져다 쓸 때
+```sh
+python3 tools/join-router.py             # join the model file first
+cd app && python3 -m http.server 8080    # then http://localhost:8080
 ```
 
-서명 키와 비밀번호 파일은 이 저장소에 없습니다. 자기 키로 서명하세요. 설치 파일은 릴리즈에 올라갑니다.
+## Building the Android APK
 
-## 검사
+On Ubuntu, `aapt`, `zipalign`, `apksigner`, `javac`, `d8`, `python3`, and `node` are required.
 
+```sh
+python3 tools/join-router.py                                    # model file first
+android/build_unsigned.sh <app folder> <version code> <version name> x x <out.apk>
+python3 android/make-unsigned.py <base apk> app <out.apk> 0.8.3 803   # when reusing only the template
 ```
-checks/apkmatch.sh <apk> app       # APK 속 앱이 이 폴더와 같은지 (unzip과 python3만 있으면 됩니다)
-python3 checks/retest.py           # 입력값 검사
-node checks/extended.mjs           # 0.6.2에서 넣은 되돌이 검사
+
+The signing key and password file are not in the repository. Sign it with your own key. Installers are published in the releases.
+
+## Checks
+
+```sh
+checks/apkmatch.sh <apk> app       # whether the app in the APK matches this folder (only unzip and python3 needed)
+python3 checks/retest.py           # input value checks
+node checks/extended.mjs           # regression checks added in 0.6.2
 ```
 
-checks/ask.json은 예시에 없는 평범한 말투의 질문 127개와, 각 질문이 가야 할 실험(과 일부는 그 값)을 적어 둔 목록입니다.
+`checks/ask.json` is a list of 127 plainly worded questions that are not in the examples, and the experiment each one should go to (and, for some, its values).
 
-폰 AI 시험(200문항, 90문항, 물질 219문장)은 학습 쪽 자료라 이 저장소에는 없습니다. 알려진 값 319개, 그 질문 127개, 화면이 모두 열리는지, 왼쪽 메뉴가 모든 화면과 폭에서 열리는지는 브라우저를 띄워서 보는 검사라 개발 쪽에서 돌립니다.
+The on-phone AI tests (200 questions, 90 questions, 219 substance sentences) are training-side material and are not in the repository. The 319 known values, the 127 questions, whether all screens open, and whether the left menu opens on all screens and at all widths are checks run by launching a browser, and they are run on the development side.
 
-## 자료와 라이선스
+## Data and license
 
-[NOTICE.md](NOTICE.md)를 보세요.
+See [NOTICE.md](NOTICE.md).
